@@ -1,0 +1,144 @@
+diff --git a/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraPreview.java b/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraPreview.java
+index 4fff90d..272a87a 100644
+--- a/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraPreview.java
++++ b/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraPreview.java
+@@ -70,6 +70,28 @@ import org.json.JSONObject;
+ )
+ public class CameraPreview extends Plugin implements CameraXView.CameraXViewListener {
+ 
++    private int getRelativeWebViewTopInset(WebView webView) {
++
++        if (webView == null) {
++            return 0;
++        }
++
++        if (!(webView.getParent() instanceof android.view.View)) {
++            return 0;
++        }
++
++        android.view.View parent =
++            (android.view.View) webView.getParent();
++
++        int[] webViewLocation = new int[2];
++        int[] parentLocation = new int[2];
++
++        webView.getLocationOnScreen(webViewLocation);
++        parent.getLocationOnScreen(parentLocation);
++
++        return webViewLocation[1] - parentLocation[1];
++    }
++
+     private final String pluginVersion = "";
+ 
+     @Override
+@@ -1407,8 +1429,10 @@ public class CameraPreview extends Plugin implements CameraXView.CameraXViewList
+                 // The key insight: JavaScript coordinates are relative to the WebView's viewport
+                 // If the WebView is positioned below the status bar (webViewLocationOnScreen[1] > 0),
+                 // we need to add that offset when placing native views
+-                int webViewTopInset = webViewLocationOnScreen[1];
+-                boolean isEdgeToEdgeActive = webViewLocationOnScreen[1] > 0;
++                int webViewTopInset =
++                    webViewLocationOnScreen[1] - parentLocationOnScreen[1];
++
++                boolean isEdgeToEdgeActive = webViewTopInset > 0;
+                 int safeAreaTopInsetPx = includeSafeAreaInsets ? getSafeAreaTopInsetPx() : 0;
+ 
+                 // Log all the positioning information for debugging
+@@ -2138,7 +2162,7 @@ public class CameraPreview extends Plugin implements CameraXView.CameraXViewList
+             if (webView != null) {
+                 int[] location = new int[2];
+                 webView.getLocationOnScreen(location);
+-                webViewTopInset = location[1];
++                webViewTopInset = getRelativeWebViewTopInset(webView);
+                 isEdgeToEdgeActive = webViewTopInset > 0;
+             }
+ 
+@@ -2405,7 +2429,7 @@ public class CameraPreview extends Plugin implements CameraXView.CameraXViewList
+                     if (webView != null) {
+                         int[] location = new int[2];
+                         webView.getLocationOnScreen(location);
+-                        webViewTopInset = location[1];
++                        webViewTopInset = getRelativeWebViewTopInset(webView);
+                         isWebViewOffset = webViewTopInset > 0;
+                     }
+                     if (!isWebViewOffset) {
+@@ -2479,7 +2503,7 @@ public class CameraPreview extends Plugin implements CameraXView.CameraXViewList
+         if (webView != null) {
+             int[] location = new int[2];
+             webView.getLocationOnScreen(location);
+-            webViewTopInset = location[1];
++            webViewTopInset = getRelativeWebViewTopInset(webView);
+             isWebViewOffset = webViewTopInset > 0;
+         }
+         int safeAreaTopInsetPx = lastIncludeSafeAreaInsets ? getSafeAreaTopInsetPx() : 0;
+@@ -2527,7 +2551,7 @@ public class CameraPreview extends Plugin implements CameraXView.CameraXViewList
+         if (webView != null) {
+             int[] location = new int[2];
+             webView.getLocationOnScreen(location);
+-            webViewTopInset = location[1];
++            webViewTopInset = getRelativeWebViewTopInset(webView);
+         }
+         final boolean isWebViewOffset = webViewTopInset > 0;
+         final int safeAreaTopInsetPx = lastIncludeSafeAreaInsets ? getSafeAreaTopInsetPx() : 0;
+diff --git a/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraXView.java b/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraXView.java
+index 953b197..79cacb1 100644
+--- a/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraXView.java
++++ b/node_modules/@capgo/camera-preview/android/src/main/java/app/capgo/capacitor/camera/preview/CameraXView.java
+@@ -4949,43 +4949,30 @@ public class CameraXView implements LifecycleOwner, LifecycleObserver {
+             return;
+         }
+ 
++        // Ensure this runs on the main UI thread
+         // Ensure this runs on the main UI thread
+         mainExecutor.execute(() -> {
+             ViewGroup.LayoutParams layoutParams = previewContainer.getLayoutParams();
++
+             if (layoutParams instanceof ViewGroup.MarginLayoutParams) {
+-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) layoutParams;
++                ViewGroup.MarginLayoutParams params =
++                    (ViewGroup.MarginLayoutParams) layoutParams;
+ 
+-                // Only add insets for positioning coordinates, not for full-screen sizes
+-                int webViewTopInset = getWebViewTopInset();
+-                int webViewLeftInset = getWebViewLeftInset();
++                // Coordinates are already calculated by CameraPreview.
++                // Do not apply WebView insets twice.
+ 
+-                // Handle positioning - preserve current values if new values are not specified (negative)
+                 if (x >= 0) {
+-                    // Don't add insets if this looks like a calculated full-screen coordinate (x=0, y=0)
+-                    if (x == 0 && y == 0) {
+-                        params.leftMargin = x;
+-                        Log.d(TAG, "setPreviewSize: Full-screen mode - keeping x=0 without insets");
+-                    } else {
+-                        params.leftMargin = x + webViewLeftInset;
+-                        Log.d(
+-                            TAG,
+-                            "setPreviewSize: Positioned mode - x=" + x + " + inset=" + webViewLeftInset + " = " + (x + webViewLeftInset)
+-                        );
+-                    }
++                    params.leftMargin = x;
++
++                    Log.d(TAG, "setPreviewSize: Corrected x=" + x);
+                 }
++
+                 if (y >= 0) {
+-                    // Don't add insets if this looks like a calculated full-screen coordinate (x=0, y=0)
+-                    if (x == 0 && y == 0) {
+-                        params.topMargin = y;
+-                        Log.d(TAG, "setPreviewSize: Full-screen mode - keeping y=0 without insets");
+-                    } else {
+-                        params.topMargin = y + webViewTopInset;
+-                        Log.d(
+-                            TAG,
+-                            "setPreviewSize: Positioned mode - y=" + y + " + inset=" + webViewTopInset + " = " + (y + webViewTopInset)
+-                        );
+-                    }
++                    params.topMargin = y;
++
++                    Log.d(TAG, "setPreviewSize: Corrected y=" + y);
+                 }
++
+                 if (width > 0) params.width = width;
+                 if (height > 0) params.height = height;
+ 
