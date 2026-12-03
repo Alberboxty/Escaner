@@ -1,102 +1,180 @@
+import { CameraPreview } from '@capgo/camera-preview';
 
-import {
-  BarcodeScanner,
-  LensFacing,
-  Resolution,
-  type Barcode,
-} from "@capacitor-mlkit/barcode-scanning";
+import type {
+    BarcodeScannedEvent,
+    BarcodeScanErrorEvent
+} from '@capgo/camera-preview';
 
-import { BARCODE_FORMATS } from "../constants/barcodeFormats";
+import type {
+    CameraViewport
+} from '../types/scanner.types';
 
-// --------------------------------------------------
+
 // PERMISOS
-// --------------------------------------------------
 
 export const comprobarPermisoCamara = async () => {
-  const resultado = await BarcodeScanner.checkPermissions();
+    const permisos = await CameraPreview.checkPermissions();
 
-  return resultado.camera;
+    return permisos.camera;
 };
+
 
 export const solicitarPermisoCamara = async () => {
-  const resultado = await BarcodeScanner.requestPermissions();
+    const permisos = await CameraPreview.requestPermissions({
+        disableAudio: true,
+        showSettingsAlert: true
+    });
 
-  return resultado.camera;
+    return permisos.camera;
 };
 
-// --------------------------------------------------
-// ESCÁNER
-// --------------------------------------------------
 
-export const iniciarEscaner = async () => {
-  await BarcodeScanner.startScan({
-    formats: BARCODE_FORMATS,
-    lensFacing: LensFacing.Back,
-    resolution: Resolution["1920x1080"],
-  });
+// CÁMARA
+
+export const iniciarEscaner = async (
+    viewport: CameraViewport
+) => {
+
+    await CameraPreview.start({
+
+        position: 'rear',
+
+        positioning: 'top',
+
+        toBack: true,
+
+        disableAudio: true,
+
+        x: viewport.x,
+
+        y: viewport.y,
+
+        width: viewport.width,
+
+        height: viewport.height,
+
+        aspectMode: 'cover',
+
+        includeSafeAreaInsets: false,
+
+        barcodeScanner: {
+            detectionInterval: 300
+        }
+
+    });
+
+
+    const dimensiones =
+        await CameraPreview.getPreviewSize();
+
+    console.log(
+        'Visor HTML:',
+        JSON.stringify(viewport)
+    );
+
+    console.log(
+        'Visor nativo:',
+        JSON.stringify(dimensiones)
+    );
+
 };
+
 
 export const detenerEscaner = async () => {
-  await BarcodeScanner.stopScan();
+    await CameraPreview.stop();
 };
+
+
+export const comprobarCamaraActiva = async () => {
+    const resultado = await CameraPreview.isRunning();
+
+    return resultado.isRunning;
+};
+
+
+// ACTUALIZAR VISOR
+
+export const actualizarVisor = async (
+    viewport: CameraViewport
+) => {
+
+    await CameraPreview.setPreviewSize({
+
+        x: viewport.x,
+
+        y: viewport.y,
+
+        width: viewport.width,
+
+        height: viewport.height
+
+    });
+
+};
+
+
+// EVENTOS
 
 export const escucharCodigos = (
-  callback: (barcodes: Barcode[]) => void
+    callback: (evento: BarcodeScannedEvent) => void
 ) => {
-  return BarcodeScanner.addListener(
-    "barcodesScanned",
-    ({ barcodes }) => {
-      callback(barcodes);
-    }
-  );
+
+    return CameraPreview.addListener(
+        'barcodeScanned',
+        callback
+    );
+
 };
 
-// --------------------------------------------------
+
+export const escucharErrores = (
+    callback: (evento: BarcodeScanErrorEvent) => void
+) => {
+
+    return CameraPreview.addListener(
+        'barcodeScanError',
+        callback
+    );
+
+};
+
+
 // ZOOM
-// --------------------------------------------------
 
-export const obtenerZoomMinimo = async () => {
-  const resultado = await BarcodeScanner.getMinZoomRatio();
-
-  return resultado.zoomRatio;
+export const obtenerZoom = async () => {
+    return await CameraPreview.getZoom();
 };
 
-export const obtenerZoomMaximo = async () => {
-  const resultado = await BarcodeScanner.getMaxZoomRatio();
 
-  return resultado.zoomRatio;
+export const establecerZoom = async (
+    valor: number
+) => {
+
+    await CameraPreview.setZoom({
+        level: valor
+    });
+
 };
 
-export const obtenerZoomActual = async () => {
-  const resultado = await BarcodeScanner.getZoomRatio();
 
-  return resultado.zoomRatio;
-};
-
-export const establecerZoom = async (valor: number) => {
-  await BarcodeScanner.setZoomRatio({
-    zoomRatio: valor,
-  });
-};
-
-// --------------------------------------------------
 // LINTERNA
-// --------------------------------------------------
 
 export const comprobarLinterna = async () => {
-  const resultado = await BarcodeScanner.isTorchAvailable();
 
-  return resultado.available;
+    const resultado =
+        await CameraPreview.getSupportedFlashModes();
+
+    return resultado.result.includes('torch');
+
 };
 
-export const alternarLinterna = async () => {
-  await BarcodeScanner.toggleTorch();
-};
 
-// --------------------------------------------------
-// AJUSTES
-// --------------------------------------------------
+export const establecerLinterna = async (
+    activa: boolean
+) => {
 
-export const abrirAjustes = async () => {
-  await BarcodeScanner.openSettings();
+    await CameraPreview.setFlashMode({
+        flashMode: activa ? 'torch' : 'off'
+    });
+
 };

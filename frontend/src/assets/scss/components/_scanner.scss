@@ -1,9 +1,139 @@
-
 @use "../base/variables" as *;
 
+
+.barcode-scanner {
+
+    display: grid;
+
+    gap: 16px;
+
+    width: 100%;
+
+    min-width: 0;
+
+}
+
+
 .scanner {
-  aspect-ratio: 1 / 1;
-  background: transparent;
-  border: 3px solid rgba(#fff, 0.9);
-  border-radius: $radius;
+
+    position: relative;
+
+    width: 100%;
+
+    aspect-ratio: 16 / 9;
+
+    min-height: 0;
+
+    overflow: hidden;
+
+    border-radius: $radius;
+
+    border: 2px solid $line;
+
+    background: $surface;
+
+
+    &--active {
+
+        background: transparent;
+
+        border-color: rgba($surface, 0.8);
+
+
+        &::before {
+
+            content: "";
+
+            position: absolute;
+
+            inset: 20px;
+
+            border: 2px solid rgba($surface, 0.8);
+
+            border-radius: 12px;
+
+            pointer-events: none;
+
+        }
+
+
+        &::after {
+
+            content: "";
+
+            position: absolute;
+
+            top: 50%;
+
+            left: 20px;
+
+            right: 20px;
+
+            height: 2px;
+
+            background: $accent;
+
+            box-shadow: 0 0 12px rgba($accent, 0.8);
+
+            pointer-events: none;
+
+        }
+
+    }
+
+
+    &--inactive {
+
+        display: flex;
+
+        align-items: center;
+
+        justify-content: center;
+
+        background: $surface;
+
+        border: 2px dashed $line;
+
+        color: $muted;
+
+
+        p {
+
+            margin: 0;
+
+            padding: 16px;
+
+            text-align: center;
+
+            font-size: 0.95rem;
+
+        }
+
+    }
+
+}
+
+
+.scanner-actions {
+
+    display: flex;
+
+    gap: 12px;
+
+
+    .btn {
+
+        width: 100%;
+
+    }
+
+}
+
+
+.scanner-controls {
+
+    display: grid;
+
+    gap: 12px;
+
 }
